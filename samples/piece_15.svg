@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128.3" height="104.2" viewBox="0 0 128.3 104.2">
+  <polygon points="6.000,6.000 122.301,6.000 122.301,98.155 6.000,98.155" fill="none" stroke="#2b7a3b" stroke-width="1.2" stroke-dasharray="6 4"/>
+  <polygon points="18.000,18.000 110.301,18.000 110.301,86.155 18.000,86.155" fill="#cfe3ff" stroke="#1d4e89" stroke-width="1.6"/>
+  <text x="4" y="14" font-family="monospace" font-size="10">S15-clean m=12.0mm</text>
+</svg>

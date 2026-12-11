@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="108.2" height="78.9" viewBox="0 0 108.2 78.9">
+  <polygon points="6.000,6.000 102.183,6.000 102.183,72.930 6.000,72.930" fill="none" stroke="#2b7a3b" stroke-width="1.2" stroke-dasharray="6 4"/>
+  <polygon points="18.000,18.000 90.183,18.000 90.183,60.930 18.000,60.930" fill="#cfe3ff" stroke="#1d4e89" stroke-width="1.6"/>
+  <text x="4" y="14" font-family="monospace" font-size="10">S16-seam-bite m=12.0mm</text>
+</svg>

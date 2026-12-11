@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>试裁操作台 · 布卷拼接缝检查</title>
+<link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">试裁操作台 <span class="sub">原生内核 · 斜缝禁区检查</span></div>
+  <div class="controls">
+    <label>场景
+      <select id="scenario-select"></select>
+    </label>
+    <button id="home-btn" type="button">回到原卷零刻度</button>
+    <button id="commit-btn" type="button" class="primary" disabled>
+      提交移动并重审
+    </button>
+    <span id="scroll-readout" class="readout">x = 0.0 mm</span>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="roll-panel">
+    <div id="ruler" class="ruler"></div>
+    <div id="roll-viewport" class="roll-viewport">
+      <svg id="roll-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+    <div class="hint">
+      横向滚动查看整卷 · 红色半透明为拼接缝禁区 ·
+      虚线为安全边距 · 亮红描边为碰缝裁片 ·
+      所有位置均以毫米坐标锚定，回零始终落在原卷 x=0
+    </div>
+  </section>
+
+  <aside class="side-panel">
+    <h2>放行表</h2>
+    <div id="summary" class="summary"></div>
+    <div id="release-table" class="release-table"></div>
+
+    <h2>裁片操作</h2>
+    <div id="inspector" class="inspector">
+      <p class="muted">点击画布中的裁片进行选择。</p>
+    </div>
+  </aside>
+</main>
+
+<script src="/app.js"></script>
+</body>
+</html>
