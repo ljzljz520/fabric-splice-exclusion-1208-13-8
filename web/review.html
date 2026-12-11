@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>余布卷库存复核表 · 可用性复核</title>
+<link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">余布卷库存复核
+    <span class="sub">原生占用查询 · 斜缝实扫宽度开单 · 逐段参照对照</span>
+  </div>
+  <div class="controls">
+    <a class="nav-link" href="/index.html">试裁操作台</a>
+    <span id="build-readout" class="readout">汇总中…</span>
+  </div>
+</header>
+
+<main class="review-layout">
+  <section class="review-summary" id="review-summary"></section>
+  <table class="review-table" id="review-table">
+    <thead>
+      <tr>
+        <th>卷号</th>
+        <th>账面/实测卷长 (mm)</th>
+        <th>接缝 / 缺口 / 变动记录</th>
+        <th>实扫占用面积 (mm²)</th>
+        <th>可承诺区间 (mm)</th>
+        <th>可承诺合计</th>
+        <th>利用率</th>
+        <th>拒收段（理由）</th>
+      </tr>
+    </thead>
+    <tbody id="review-tbody"></tbody>
+  </table>
+</main>
+
+<script src="/review.js"></script>
+</body>
+</html>

@@ -15,6 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from python.engine import CuttableEngine
+from python import review as remnant_review
 from python.scenario import (
     build_main_scenario,
     build_narrow_wide_scenario,
@@ -44,6 +45,7 @@ class ConsoleState:
         }
         self.active = "main64"
         self.engine = self._build_engine(self.active)
+        self._remnant_table: dict | None = None
 
     def _build_engine(self, name: str) -> CuttableEngine:
         sc = self.scenarios[name]
@@ -57,6 +59,13 @@ class ConsoleState:
         self.engine.close()
         self.active = name
         self.engine = self._build_engine(name)
+
+    def remnant_payload(self) -> dict:
+        """First-call builds the remnant review table (100k-record ledger,
+        dual-core pool); later calls serve the cached table."""
+        if self._remnant_table is None:
+            self._remnant_table = remnant_review.summarize_review_table()
+        return self._remnant_table
 
     def scenario_payload(self) -> dict:
         sc = self.scenarios[self.active]
@@ -150,8 +159,14 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/", "/index.html"):
             self._send_file(os.path.join(WEB_DIR, "index.html"),
                             "text/html; charset=utf-8")
+        elif path == "/review.html":
+            self._send_file(os.path.join(WEB_DIR, "review.html"),
+                            "text/html; charset=utf-8")
         elif path == "/app.js":
             self._send_file(os.path.join(WEB_DIR, "app.js"),
+                            "application/javascript; charset=utf-8")
+        elif path == "/review.js":
+            self._send_file(os.path.join(WEB_DIR, "review.js"),
                             "application/javascript; charset=utf-8")
         elif path == "/styles.css":
             self._send_file(os.path.join(WEB_DIR, "styles.css"),
@@ -160,6 +175,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(STATE.scenario_payload())
         elif path == "/api/pieces":
             self._send_json(STATE.pieces_payload())
+        elif path == "/api/remnant/review":
+            self._send_json(STATE.remnant_payload())
         elif path.startswith("/samples/"):
             name = os.path.basename(path)
             self._send_file(

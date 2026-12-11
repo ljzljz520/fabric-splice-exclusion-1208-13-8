@@ -229,3 +229,76 @@ body {
 .badge.releasable { background: rgba(47,191,113,.15); color: var(--clean); }
 .badge.blocked { background: rgba(255,90,106,.15); color: var(--block); }
 .badge.pending { background: rgba(244,183,64,.15); color: var(--pending); }
+
+/* ---- remnant-roll inventory review ---- */
+.nav-link {
+  color: var(--accent);
+  font-size: 13px;
+  text-decoration: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 10px;
+  background: var(--panel-2);
+}
+.nav-link:hover { border-color: var(--accent); }
+
+.review-layout {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.review-summary {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.review-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  font-size: 12px;
+}
+.review-table th, .review-table td {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+.review-table th {
+  background: var(--panel-2);
+  color: var(--muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.review-table tr:last-child td { border-bottom: none; }
+.review-table .mono { font-family: ui-monospace, monospace; }
+
+.span-chip {
+  display: inline-block;
+  margin: 0 6px 4px 0;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.span-chip.committable {
+  background: rgba(47,191,113,.14);
+  color: var(--clean);
+}
+.rej-cell { max-width: 420px; }
+.rej-item {
+  color: var(--block);
+  margin-bottom: 3px;
+  line-height: 1.45;
+}
+.rej-note {
+  color: var(--pending);
+  margin-bottom: 4px;
+  font-weight: 600;
+}

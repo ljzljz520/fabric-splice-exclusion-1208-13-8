@@ -486,6 +486,194 @@ int32_t ck_check_all(ck_handle scene,
     return 0;
 }
 
+/* ---- remnant-roll occupancy query ---- */
+
+/* Sutherland-Hodgman clip of one polygon against a single half-plane,
+ * walking the polygon segment by segment and emitting the exact crossing
+ * point wherever an edge intersects the boundary. axis 0 clips on x,
+ * axis 1 on y; keep_le keeps coord <= bound, otherwise coord >= bound. */
+static int32_t ck_clip_half_plane(const double *in_xy, int32_t n_in,
+                                  double *out_xy, int axis, double bound,
+                                  int keep_le) {
+    int32_t n_out = 0;
+    for (int32_t i = 0; i < n_in; i++) {
+        int32_t j = (i + 1 < n_in) ? i + 1 : 0;
+        double ax = in_xy[2 * i], ay = in_xy[2 * i + 1];
+        double bx = in_xy[2 * j], by = in_xy[2 * j + 1];
+        double ac = axis == 0 ? ax : ay;
+        double bc = axis == 0 ? bx : by;
+        int ain = keep_le ? (ac <= bound) : (ac >= bound);
+        int bin = keep_le ? (bc <= bound) : (bc >= bound);
+        if (ain != bin) {
+            double t = (bound - ac) / (bc - ac);
+            out_xy[2 * n_out] = ax + t * (bx - ax);
+            out_xy[2 * n_out + 1] = ay + t * (by - ay);
+            n_out++;
+        }
+        if (bin) {
+            out_xy[2 * n_out] = bx;
+            out_xy[2 * n_out + 1] = by;
+            n_out++;
+        }
+    }
+    return n_out;
+}
+
+int32_t ck_roll_occupancy(const double *zone_xy,
+                          const int32_t *zone_offsets, int32_t nz,
+                          double roll_length, double roll_width,
+                          ck_occ *out) {
+    if (nz < 0 || roll_length < 0.0 || roll_width < 0.0) return 1;
+    int32_t max_nv = 0;
+    for (int32_t z = 0; z < nz; z++) {
+        int32_t nv = zone_offsets[z + 1] - zone_offsets[z];
+        if (nv > max_nv) max_nv = nv;
+    }
+    /* Each of the 4 clip passes at most doubles the vertex count. */
+    int32_t cap = 16 * (max_nv + 4) + 16;
+    double *buf_a = (double *)malloc((size_t)cap * 2 * sizeof(double));
+    double *buf_b = (double *)malloc((size_t)cap * 2 * sizeof(double));
+    if (!buf_a || !buf_b) {
+        free(buf_a);
+        free(buf_b);
+        return 2;
+    }
+
+    for (int32_t z = 0; z < nz; z++) {
+        int32_t s = zone_offsets[z];
+        int32_t nv = zone_offsets[z + 1] - s;
+        ck_occ *o = &out[z];
+        o->zone_id = z;
+        memcpy(buf_a, zone_xy + 2 * (ptrdiff_t)s,
+               (size_t)nv * 2 * sizeof(double));
+        double *src = buf_a, *dst = buf_b, *tmp;
+        int32_t n = ck_clip_half_plane(src, nv, dst, 0, 0.0, 0);
+        tmp = src; src = dst; dst = tmp;
+        n = ck_clip_half_plane(src, n, dst, 0, roll_length, 1);
+        tmp = src; src = dst; dst = tmp;
+        n = ck_clip_half_plane(src, n, dst, 1, 0.0, 0);
+        tmp = src; src = dst; dst = tmp;
+        n = ck_clip_half_plane(src, n, dst, 1, roll_width, 1);
+        tmp = src; src = dst; dst = tmp;
+
+        if (n < 3) {
+            o->x0 = 1e300;
+            o->x1 = -1e300;
+            o->area = 0.0;
+            continue;
+        }
+        double x0 = 1e300, x1 = -1e300, area2 = 0.0;
+        for (int32_t i = 0; i < n; i++) {
+            int32_t j = (i + 1 < n) ? i + 1 : 0;
+            double xi = src[2 * i], yi = src[2 * i + 1];
+            area2 += xi * src[2 * j + 1] - src[2 * j] * yi;
+            if (xi < x0) x0 = xi;
+            if (xi > x1) x1 = xi;
+        }
+        o->area = fabs(area2) * 0.5;
+        o->x0 = x0;
+        o->x1 = x1;
+    }
+    free(buf_a);
+    free(buf_b);
+    return 0;
+}
+
+static int ck_cmp_occ(const void *pa, const void *pb) {
+    const ck_occ *a = (const ck_occ *)pa;
+    const ck_occ *b = (const ck_occ *)pb;
+    if (a->x0 < b->x0) return -1;
+    if (a->x0 > b->x0) return 1;
+    if (a->x1 < b->x1) return -1;
+    if (a->x1 > b->x1) return 1;
+    return (a->zone_id > b->zone_id) - (a->zone_id < b->zone_id);
+}
+
+int32_t ck_roll_spans(const ck_occ *occ, int32_t nz, double roll_length,
+                      ck_span *usable_out, int32_t max_usable,
+                      ck_bspan *blocked_out, int32_t max_blocked,
+                      int32_t *n_blocked_out) {
+    ck_occ *tmp = NULL;
+    if (nz > 0) {
+        tmp = (ck_occ *)malloc((size_t)nz * sizeof(ck_occ));
+        if (!tmp) return -1;
+    }
+    int32_t nb = 0;
+    for (int32_t z = 0; z < nz; z++)
+        if (occ[z].area > 0.0 && occ[z].x1 > occ[z].x0)
+            tmp[nb++] = occ[z];
+    if (nb > 1)
+        qsort(tmp, (size_t)nb, sizeof(ck_occ), ck_cmp_occ);
+
+    int32_t n_usable = 0, n_blocked = 0;
+    double cursor = 0.0;
+    int32_t i = 0;
+    while (i < nb) {
+        double b0 = tmp[i].x0, b1 = tmp[i].x1;
+        int32_t z0 = tmp[i].zone_id, z1 = tmp[i].zone_id;
+        i++;
+        while (i < nb && tmp[i].x0 <= b1) {
+            if (tmp[i].x1 > b1) {
+                b1 = tmp[i].x1;
+                z1 = tmp[i].zone_id;
+            }
+            i++;
+        }
+        if (b0 > cursor) {
+            if (n_usable < max_usable) {
+                usable_out[n_usable].x0 = cursor;
+                usable_out[n_usable].x1 = b0;
+            }
+            n_usable++;
+        }
+        if (n_blocked < max_blocked) {
+            blocked_out[n_blocked].x0 = b0;
+            blocked_out[n_blocked].x1 = b1;
+            blocked_out[n_blocked].z0 = z0;
+            blocked_out[n_blocked].z1 = z1;
+        }
+        n_blocked++;
+        if (b1 > cursor) cursor = b1;
+    }
+    if (roll_length > cursor) {
+        if (n_usable < max_usable) {
+            usable_out[n_usable].x0 = cursor;
+            usable_out[n_usable].x1 = roll_length;
+        }
+        n_usable++;
+    }
+    free(tmp);
+    if (n_blocked_out) *n_blocked_out = n_blocked;
+    return n_usable;
+}
+
+int32_t ck_roll_review(const double *zone_xy,
+                       const int32_t *zone_offsets, int32_t nz,
+                       double roll_length, double roll_width,
+                       ck_span *usable_out, int32_t max_usable,
+                       ck_bspan *blocked_out, int32_t max_blocked,
+                       int32_t *n_blocked_out,
+                       double *occupied_area_out) {
+    ck_occ *occ = (ck_occ *)malloc((size_t)(nz > 0 ? nz : 1) * sizeof(ck_occ));
+    if (!occ) return -1;
+    int32_t rc = ck_roll_occupancy(zone_xy, zone_offsets, nz,
+                                   roll_length, roll_width, occ);
+    if (rc != 0) {
+        free(occ);
+        return rc;
+    }
+    double area = 0.0;
+    for (int32_t z = 0; z < nz; z++) area += occ[z].area;
+    int32_t n_usable = ck_roll_spans(occ, nz, roll_length,
+                                     usable_out, max_usable,
+                                     blocked_out, max_blocked,
+                                     n_blocked_out);
+    free(occ);
+    if (n_usable < 0) return n_usable;
+    if (occupied_area_out) *occupied_area_out = area;
+    return n_usable;
+}
+
 const char *ck_version(void) {
-    return "cuttable-native-1.0";
+    return "cuttable-native-1.1";
 }
